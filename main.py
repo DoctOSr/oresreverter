@@ -23,6 +23,11 @@ def initialize_cronjobs(cfg: BotConfig, dry_run: bool):
 	return cronjobs
 
 def notify_maintainer(user, exception):
+	acceptable_errors = ["Read timed out", "Maximum retries attempted due to maxlag"]
+	for acceptable_error in acceptable_errors:
+		if acceptable_error in str(exception):
+			pywikibot.output(f"Silent error: {str(exception)}")
+			return
 	error = f"\n==Eroare in PatrocleBot==\n{str(exception)}--~~~~\n"
 	try:
 		page = pywikibot.Page(pywikibot.Site(), user, ns=3)
