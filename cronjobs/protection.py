@@ -26,8 +26,10 @@ def page_protected_generator():
                                                          total=50))
 
 
-def replace_noinclude(search, replace, text: str) -> str:
+def replace_multi_ns(search, replace, text: str) -> str:
     text, changes = re.subn(f'<noinclude>({search})</noinclude>', replace, text)
+    if not changes:
+        text, changes = re.subn(f'\/\*\s*({search})\s*\*\/', replace, text)
     if not changes:
         text, changes = re.subn(f'({search})', replace, text)
     return text
@@ -69,8 +71,7 @@ class ProtectionBot(SingleSiteBot):
     def treat(self, page: pywikibot.Page) -> None:
         if (not page.exists() or page.isRedirectPage() or
                 page.namespace() in [2, 8, 828] or page.namespace() % 2 == 1 or
-                page.title().endswith('.js') or
-                page.title().endswith('.css')):
+                page.title().endswith('.js')):
             return
 
         oldtext = text = page.get()
@@ -79,7 +80,7 @@ class ProtectionBot(SingleSiteBot):
         pywikibot.output(protection)
         if len(protection) == 0:
             # no protection at all
-            text = replace_noinclude(self.template_regex, '', text)
+            text = replace_multi_ns(self.template_regex, '', text)
         for key in sorted(protection.keys()):
             # we only handle edit protections
             if key != 'edit':
@@ -92,7 +93,7 @@ class ProtectionBot(SingleSiteBot):
 
                 #expired protection, remove
                 if expiry < datetime.datetime.now():
-                    text = replace_noinclude(self.template_regex, '', text)
+                    text = replace_multi_ns(self.template_regex, '', text)
                     continue
 
                 replacement = self.simple_template
@@ -108,7 +109,7 @@ class ProtectionBot(SingleSiteBot):
                         if entries.group(2) is not None:
                             replacement = self.simple_template[:-2] + entries.group(2) + '}}'
                         #replace the first occurrence
-                        text = replace_noinclude(
+                        text = replace_multi_ns(
                             f'({self.template_regex})', replacement, text)
                 else:
                     #add the template
@@ -121,7 +122,7 @@ class ProtectionBot(SingleSiteBot):
                     text = replacement + text
             else:
                 # no protection, remove any existing template
-                text = replace_noinclude(self.template_regex, '', text)
+                text = replace_multi_ns(self.template_regex, '', text)
 
         if oldtext == text:
             return
